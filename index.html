@@ -1,0 +1,778 @@
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DRONE OPS</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #060a12;
+      --panel: #0d1626;
+      --panel2: #132036;
+      --border: #203452;
+      --text: #eaf3ff;
+      --muted: #8ea6c7;
+      --cyan: #00d2ff;
+      --orange: #ff9f43;
+      --star: #ffd166;
+      --ok: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 50% -10%, #15294a 0%, var(--bg) 62%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+    .app { max-width: 540px; margin: 0 auto; padding: 12px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(6, 10, 18, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .brand { font-weight: 900; letter-spacing: 0.08em; color: var(--cyan); font-size: 15px; }
+    .pill {
+      background: var(--panel2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700;
+    }
+    .pill.cr { color: var(--cyan); border-color: rgba(0, 210, 255, 0.45); }
+    .pill.star { color: var(--star); border-color: rgba(255, 209, 102, 0.45); }
+    .pill.acc { color: var(--orange); border-color: rgba(255, 159, 67, 0.45); }
+    .mission-hud {
+      background: linear-gradient(90deg, rgba(0,210,255,0.14), rgba(255,159,67,0.14));
+      border: 1px solid rgba(0,210,255,0.35);
+      border-radius: 12px; padding: 8px 12px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card {
+      background: linear-gradient(180deg, var(--panel) 0%, #09101c 100%);
+      border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    }
+    .title {
+      font-size: 15px; font-weight: 700; margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .box {
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; display: flex; flex-direction: column; gap: 6px;
+    }
+    button {
+      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 9px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: linear-gradient(135deg, #0088ff, var(--cyan)); color: #04101d; border: none; }
+    button.gold { background: linear-gradient(135deg, var(--orange), var(--star)); color: #1b1202; border: none; }
+    button.sm { padding: 6px 9px; font-size: 12px; border-radius: 9px; }
+    .badge {
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: rgba(0, 210, 255, 0.14); color: var(--cyan);
+    }
+    .badge.t3 { background: rgba(255, 159, 67, 0.18); color: var(--orange); }
+    .bar { height: 8px; background: #060b13; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--orange)); }
+    .nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      background: rgba(6, 10, 18, 0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+    }
+    .nav-inner { max-width: 540px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 6px 10px; gap: 4px; }
+    .nav button { padding: 6px 2px; font-size: 10px; background: transparent; border-color: transparent; color: var(--muted); }
+    .nav button.active { color: var(--cyan); background: rgba(0, 210, 255, 0.14); border-color: rgba(0, 210, 255, 0.35); }
+    .toast {
+      position: fixed; left: 50%; top: 82px; transform: translateX(-50%); z-index: 60;
+      background: #0d1d33; border: 1px solid var(--orange); color: var(--text);
+      padding: 9px 14px; border-radius: 12px; font-size: 13px; font-weight: 700;
+      max-width: 90vw; text-align: center;
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal {
+      width: 100%; max-width: 440px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+    }
+    .wheel-wrap { position: relative; width: 270px; height: 270px; margin: 10px auto; }
+    .pointer {
+      position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 5;
+      border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 22px solid var(--orange);
+    }
+    .log {
+      background: #060a11; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px; font-size: 12px; max-height: 130px; overflow-y: auto;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="row">
+        <div class="brand">DRONE OPS</div>
+        <div class="row" style="gap:6px;">
+          <span class="pill acc" id="hudLvl">Ур. 1</span>
+          <button class="sm gold" id="btnWd">Вывод ⭐</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="pill cr" id="hudCr">0 CR</span>
+        <span class="pill star" id="hudStars">0 ⭐</span>
+        <span class="pill" id="hudEn">⚡ 0/100</span>
+      </div>
+      <div class="bar"><i id="wdBar" style="width:0%"></i></div>
+      <div class="muted" id="hudSub">Реген: +1 ⚡ / 60 сек · Вывод: от 100 ⭐ и Ур. 5</div>
+    </div>
+
+    <div id="missionHud" class="mission-hud hidden"></div>
+    <div id="view"></div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-inner">
+      <button data-tab="hangar" class="active">Ангар</button>
+      <button data-tab="missions">Миссии</button>
+      <button data-tab="craft">База</button>
+      <button data-tab="shop">Магазин</button>
+      <button data-tab="market">Рынок</button>
+      <button data-tab="bonus">Бонусы</button>
+    </div>
+  </nav>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="modalBg" class="modal-bg hidden"></div>
+
+  <script>
+  (() => {
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      try { tg.ready(); tg.expand(); } catch {}
+    }
+
+    const KEY = "drone_ops_prod_v1";
+    const DRONES = [
+      { id: "scout", name: "Разведчик-01", role: "scout", cr: 0, stars: 0, pwr: 14, col: "#00d2ff" },
+      { id: "inter", name: "Перехватчик-X2", role: "combat", cr: 2400, stars: 35, pwr: 30, col: "#ff9f43" },
+      { id: "cargo", name: "Грузовоз-М4", role: "cargo", cr: 4200, stars: 60, pwr: 28, col: "#22c55e" },
+      { id: "heavy", name: "Штурмовик-V9", role: "heavy", cr: 8500, stars: 120, pwr: 56, col: "#f43f5e" }
+    ];
+    const PARTS = {
+      scrap: { name: "Обломок платы", tier: 1, sell: 0 },
+      wire:  { name: "Катушка связи", tier: 1, sell: 0 },
+      cell:  { name: "Ячейка питания", tier: 2, sell: 0 },
+      gyro:  { name: "Гироскоп-2", tier: 2, sell: 0 },
+      core3: { name: "Ядро «Феникс»", tier: 3, sell: 68 },
+      eye3:  { name: "Око-9", tier: 3, sell: 82 },
+      wing3: { name: "Вектор-V3", tier: 3, sell: 95 }
+    };
+    const RECIPES = [
+      { id: "r1", out: "cell", cr: 240, need: { scrap: 2, wire: 1 } },
+      { id: "r2", out: "gyro", cr: 280, need: { wire: 2, scrap: 1 } },
+      { id: "r3", out: "core3", cr: 1400, need: { cell: 2, gyro: 2 } },
+      { id: "r4", out: "eye3", cr: 1650, need: { gyro: 3, cell: 1 } },
+      { id: "r5", out: "wing3", cr: 1900, need: { cell: 3, gyro: 2 } }
+    ];
+    const MISSIONS = [
+      { id: "m1", title: "Разведка периметра", role: "scout", sec: 20, en: 12, cr: 150, drop: { scrap: 0.22 } },
+      { id: "m2", title: "Ночной перехват", role: "combat", sec: 30, en: 18, cr: 320, drop: { cell: 0.1, scrap: 0.18 } },
+      { id: "m3", title: "Конвой обломков", role: "cargo", sec: 40, en: 24, cr: 500, drop: { gyro: 0.09, cell: 0.12 } },
+      { id: "m4", title: "Рейд на бункер", role: "heavy", sec: 60, en: 32, cr: 920, drop: { core3: 0.03, gyro: 0.14 } }
+    ];
+    const CONTRACTS = [
+      { id: "c_m", title: "5 боевых вылетов", target: 5, cr: 450, part: "scrap" },
+      { id: "c_k", title: "1 крафт модуля Ур. 2+", target: 1, cr: 600, spin: 1 },
+      { id: "c_p", title: "1 бой на PvP-арене", target: 1, cr: 750, part: "cell" }
+    ];
+    const DAILY = [
+      { d: 1, t: "180 CR", cr: 180, st: 0, p: null },
+      { d: 2, t: "Обломок платы", cr: 90, st: 0, p: "scrap" },
+      { d: 3, t: "1 ⭐ + 140 CR", cr: 140, st: 1, p: null },
+      { d: 4, t: "Катушка связи", cr: 180, st: 0, p: "wire" },
+      { d: 5, t: "Ячейка питания", cr: 240, st: 0, p: "cell" },
+      { d: 6, t: "400 CR", cr: 400, st: 0, p: null },
+      { d: 7, t: "3 ⭐ + Ядро «Феникс»", cr: 500, st: 3, p: "core3" }
+    ];
+    const WHEEL = [
+      { l: "70 CR", cr: 70, st: 0, p: null, miss: 0, w: 20, col: "#0284c7" },
+      { l: "Мимо", cr: 0, st: 0, p: null, miss: 1, w: 16, col: "#1e293b" },
+      { l: "Обломок", cr: 0, st: 0, p: "scrap", miss: 0, w: 14, col: "#0369a1" },
+      { l: "140 CR", cr: 140, st: 0, p: null, miss: 0, w: 12, col: "#0ea5e9" },
+      { l: "Мимо", cr: 0, st: 0, p: null, miss: 1, w: 16, col: "#1e293b" },
+      { l: "Катушка", cr: 0, st: 0, p: "wire", miss: 0, w: 10, col: "#0d9488" },
+      { l: "2 ⭐", cr: 0, st: 2, p: null, miss: 0, w: 3, col: "#d97706" },
+      { l: "Мимо", cr: 0, st: 0, p: null, miss: 1, w: 16, col: "#1e293b" },
+      { l: "250 CR", cr: 250, st: 0, p: null, miss: 0, w: 7, col: "#c2410c" },
+      { l: "Ячейка", cr: 0, st: 0, p: "cell", miss: 0, w: 5, col: "#4f46e5" },
+      { l: "90 CR", cr: 90, st: 0, p: null, miss: 0, w: 14, col: "#0891b2" },
+      { l: "Гироскоп", cr: 0, st: 0, p: "gyro", miss: 0, w: 4, col: "#7c3aed" }
+    ];
+    const SHOP = [
+      { id: "en", t: "Энергия +40 ⚡", d: "Быстрый вылет", st: 8, cr: 0 },
+      { id: "sp", t: "Билет колеса +1", d: "Доп. спин", st: 6, cr: 0 },
+      { id: "b1", t: "Кейс «Инженер»", d: "Обломок + Катушка + 180 CR", st: 15, cr: 0 },
+      { id: "b2", t: "Кейс «Спецзаказ»", d: "Ячейка + шанс Ур.3", st: 35, cr: 0 },
+      { id: "c3", t: "Ядро «Феникс» (Ур.3)", d: "Готово к P2P", st: 52, cr: 0 },
+      { id: "e3", t: "Око-9 (Ур.3)", d: "Готово к P2P", st: 64, cr: 0 },
+      { id: "cr1", t: "Обломок платы", d: "Деталь Ур.1", st: 0, cr: 160 },
+      { id: "cr2", t: "Ячейка питания", d: "Деталь Ур.2", st: 0, cr: 620 }
+    ];
+
+    const fresh = () => ({
+      tab: "hangar",
+      level: 1, xp: 0,
+      cr: 500, stars: 0,
+      energy: 100, maxEnergy: 100,
+      lastTick: Date.now(),
+      owned: ["scout"], active: "scout",
+      eq: { scout: null, inter: null, cargo: null, heavy: null },
+      dur: { scout: 100, inter: 100, cargo: 100, heavy: 100 },
+      inv: { scrap: 1, wire: 1, cell: 0, gyro: 0, core3: 0, eye3: 0, wing3: 0 },
+      base: { bench: 1, charger: 1, radar: 1 },
+      mission: null,
+      prog: { c_m: 0, c_k: 0, c_p: 0 },
+      claimed: { c_m: false, c_k: false, c_p: false },
+      marketOpen: false,
+      lots: [
+        { id: "l1", seller: "Pilot_TK", part: "core3", price: 66 },
+        { id: "l2", seller: "SkyOps", part: "eye3", price: 80 },
+        { id: "l3", seller: "Vortex", part: "wing3", price: 92 }
+      ],
+      daily: 0, spins: 1, angle: 0, spinning: false, adUsed: false,
+      refs: [],
+      logs: [],
+      withdrawals: []
+    });
+
+    let S = load();
+    let toastTimer = null;
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (!raw) return fresh();
+        const p = JSON.parse(raw);
+        const f = fresh();
+        return Object.assign(f, p, {
+          eq: Object.assign(f.eq, p.eq || {}),
+          dur: Object.assign(f.dur, p.dur || {}),
+          inv: Object.assign(f.inv, p.inv || {}),
+          base: Object.assign(f.base, p.base || {}),
+          prog: Object.assign(f.prog, p.prog || {}),
+          claimed: Object.assign(f.claimed, p.claimed || {}),
+          spinning: false
+        });
+      } catch { return fresh(); }
+    }
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+    }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+    function regenSec() {
+      return Math.max(25, 60 - (S.base.charger - 1) * 7);
+    }
+    function power(id) {
+      const d = DRONES.find(x => x.id === id) || DRONES[0];
+      const eq = S.eq[id];
+      const hp = S.dur[id] ?? 100;
+      const modBonus = (eq && PARTS[eq] && hp > 0) ? PARTS[eq].tier * 12 : 0;
+      return d.pwr + modBonus + (S.base.bench - 1) * 4;
+    }
+    function pvpRake(players) {
+      if (players <= 3) return 0.10;
+      if (players <= 5) return 0.12;
+      return 0.15;
+    }
+    function addXp(v) {
+      S.xp += v;
+      while (S.xp >= S.level * 140) {
+        S.xp -= S.level * 140;
+        S.level += 1;
+        toast(`Достигнут Уровень ${S.level}!`);
+      }
+    }
+    function tick() {
+      const now = Date.now(), iv = regenSec();
+      const diff = Math.max(0, Math.floor((now - (S.lastTick || now)) / 1000));
+      if (diff > 0) {
+        const g = Math.floor(diff / iv);
+        if (g > 0 && S.energy < S.maxEnergy) {
+          S.energy = Math.min(S.maxEnergy, S.energy + g);
+        }
+        S.lastTick = now - (diff % iv) * 1000;
+      }
+    }
+    function droneSvg(d, sz = 64) {
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 80 80">
+        <rect x="6" y="6" width="68" height="68" rx="14" fill="#0b1526" stroke="${d.col}" stroke-opacity=".45"/>
+        <line x1="20" y1="24" x2="60" y2="56" stroke="${d.col}" stroke-width="4" stroke-linecap="round"/>
+        <line x1="60" y1="24" x2="20" y2="56" stroke="${d.col}" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="20" cy="24" r="9" fill="none" stroke="#cbd5e1" stroke-width="2.5"/>
+        <circle cx="60" cy="24" r="9" fill="none" stroke="#cbd5e1" stroke-width="2.5"/>
+        <circle cx="20" cy="56" r="9" fill="none" stroke="#cbd5e1" stroke-width="2.5"/>
+        <circle cx="60" cy="56" r="9" fill="none" stroke="#cbd5e1" stroke-width="2.5"/>
+        <ellipse cx="40" cy="40" rx="14" ry="10" fill="${d.col}"/><circle cx="40" cy="40" r="4" fill="#070b12"/>
+      </svg>`;
+    }
+    function partSvg(k, sz = 36) {
+      const t = (PARTS[k] || { tier: 1 }).tier;
+      const col = t === 3 ? "#ff9f43" : t === 2 ? "#00d2ff" : "#94a3b8";
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 48 48">
+        <rect x="4" y="4" width="40" height="40" rx="10" fill="#0c1729" stroke="${col}" stroke-opacity=".6"/>
+        <polygon points="24,11 36,18 36,30 24,37 12,30 12,18" fill="none" stroke="${col}" stroke-width="2.5"/>
+        <circle cx="24" cy="24" r="5" fill="${col}"/>
+      </svg>`;
+    }
+    function hud() {
+      document.getElementById("hudLvl").textContent = `Ур. ${S.level}`;
+      document.getElementById("hudCr").textContent = `${S.cr} CR`;
+      document.getElementById("hudStars").textContent = `${S.stars} ⭐`;
+      document.getElementById("hudEn").textContent = `⚡ ${S.energy}/${S.maxEnergy}`;
+      const pLvl = Math.min(50, (S.level / 5) * 50);
+      const pSt = Math.min(50, (S.stars / 100) * 50);
+      document.getElementById("wdBar").style.width = `${pLvl + pSt}%`;
+      document.getElementById("hudSub").textContent = `Реген: +1 ⚡ / ${regenSec()} сек · Вывод: Ур. 5 и 100 ⭐`;
+
+      const mh = document.getElementById("missionHud");
+      if (!S.mission) {
+        mh.classList.add("hidden");
+        mh.innerHTML = "";
+      } else {
+        const m = MISSIONS.find(x => x.id === S.mission.id);
+        const rem = Math.max(0, Math.ceil((S.mission.ends - Date.now()) / 1000));
+        mh.classList.remove("hidden");
+        mh.innerHTML = `
+          <div><b>${m ? m.title : "Вылет"}</b><div class="muted">${rem ? "Осталось: " + rem + " сек" : "Готово к получению"}</div></div>
+          ${rem ? `<button class="sm gold" id="hudSkip">Ускорить (5 ⭐)</button>` : `<button class="sm primary" id="hudClaim">Забрать</button>`}
+        `;
+        const sk = document.getElementById("hudSkip");
+        if (sk) sk.onclick = skipMission;
+        const cl = document.getElementById("hudClaim");
+        if (cl) cl.onclick = claimMission;
+      }
+    }
+
+    function skipMission() {
+      if (!S.mission) return;
+      if (S.stars < 5) return toast("Нужно 5 ⭐");
+      S.stars -= 5;
+      S.mission.ends = Date.now();
+      save(); hud(); render();
+      toast("Вылет ускорен");
+    }
+    function claimMission() {
+      if (!S.mission) return;
+      const m = MISSIONS.find(x => x.id === S.mission.id);
+      if (!m) { S.mission = null; save(); hud(); render(); return; }
+      S.cr += m.cr;
+      addXp(25 * S.base.radar);
+      S.prog.c_m += 1;
+      const got = [];
+      Object.entries(m.drop).forEach(([k, p]) => {
+        if (Math.random() < p) { S.inv[k] = (S.inv[k] || 0) + 1; got.push(PARTS[k].name); }
+      });
+      S.mission = null;
+      save(); hud(); render();
+      toast(got.length ? `+${m.cr} CR и ${got.join(", ")}` : `+${m.cr} CR`);
+    }
+
+    function render() {
+      document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === S.tab));
+      const root = document.getElementById("view");
+
+      if (S.tab === "hangar") {
+        const a = DRONES.find(x => x.id === S.active) || DRONES[0];
+        const eq = S.eq[a.id];
+        const hp = S.dur[a.id] ?? 100;
+        const needRep = eq && hp < 100;
+        const repCost = Math.max(40, Math.ceil((100 - hp) * 3));
+        root.innerHTML = `
+          <div class="card">
+            <div class="title"><span>${a.name}</span><span class="badge">Мощь ${power(a.id)}</span></div>
+            <div class="row" style="align-items:flex-start;">
+              ${droneSvg(a, 82)}
+              <div style="flex:1;">
+                <div class="muted">Класс: <b>${a.role}</b> · Модуль: <b>${eq ? PARTS[eq].name : "нет"}</b></div>
+                ${eq ? `<div class="muted">Ресурс модуля: <b>${hp}%</b>${hp === 0 ? " (бонус отключён)" : ""}</div>` : ""}
+                <div class="bar" style="margin-top:8px;"><i style="width:${Math.min(100, S.xp / (S.level * 140) * 100)}%"></i></div>
+                <div class="muted" style="margin-top:4px;">Опыт: ${S.xp}/${S.level * 140}</div>
+                ${needRep ? `<button class="sm gold" style="margin-top:8px;" id="repBtn">Ремонт модуля (${repCost} CR)</button>` : ""}
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="title">Флот дронов</div>
+            <div class="grid2">${DRONES.map(d => {
+              const own = S.owned.includes(d.id), act = S.active === d.id;
+              return `<div class="box">
+                <div class="row">${droneSvg(d, 44)}<span class="badge">${d.role}</span></div>
+                <b>${d.name}</b><div class="muted">Мощь: ${d.pwr}</div>
+                ${own
+                  ? `<button class="sm ${act ? "primary" : ""}" data-sel="${d.id}">${act ? "Выбран" : "Выбрать"}</button>`
+                  : `<div class="row"><button class="sm" data-bcr="${d.id}">${d.cr} CR</button><button class="sm gold" data-bst="${d.id}">${d.stars} ⭐</button></div>`}
+              </div>`;
+            }).join("")}</div>
+          </div>`;
+      } else if (S.tab === "missions") {
+        const ad = DRONES.find(x => x.id === S.active) || DRONES[0];
+        root.innerHTML = `
+          <div class="card">
+            <div class="title">Миссии</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">${MISSIONS.map(x => {
+              const ok = ad.role === x.role && !S.mission;
+              const drops = Object.entries(x.drop).map(([k, v]) => `${PARTS[k].name} ${Math.round(v * 100)}%`).join(", ");
+              return `<div class="box">
+                <div class="row"><b>${x.title}</b><span class="badge">${x.role}</span></div>
+                <div class="muted">${x.sec} сек · ${x.en} ⚡ · ${x.cr} CR · Дроп: ${drops}</div>
+                <button class="sm ${ok ? "primary" : ""}" data-m="${x.id}" ${ok ? "" : "disabled"}>${ad.role === x.role ? "Вылет" : "Нужен " + x.role}</button>
+              </div>`;
+            }).join("")}</div>
+          </div>
+          <div class="card">
+            <div class="title"><span>PvP-арена</span><span class="badge t3">Рейк 10/12/15%</span></div>
+            <div class="grid3">${[3, 5, 8].map(n => {
+              const st = n === 3 ? 10 : n === 5 ? 15 : 20;
+              const pot = Math.floor(n * st * (1 - pvpRake(n)));
+              return `<div class="box"><b>${n} игроков</b><div class="muted">Взнос ${st} ⭐ · Банк ${pot} ⭐</div><button class="sm gold" data-pvp="${n}:${st}">Бой</button></div>`;
+            }).join("")}</div>
+            ${S.logs.length ? `<div class="log" style="margin-top:8px;">${S.logs.slice(0, 6).map(x => `<div>${x}</div>`).join("")}</div>` : ""}
+          </div>
+          <div class="card">
+            <div class="title">Еженедельные контракты</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">${CONTRACTS.map(c => {
+              const cur = S.prog[c.id] || 0;
+              const done = cur >= c.target;
+              const claimed = !!S.claimed[c.id];
+              const rew = `${c.cr} CR${c.part ? " + " + PARTS[c.part].name : c.spin ? " + спин колеса" : ""}`;
+              return `<div class="box">
+                <div class="row"><b>${c.title}</b><span class="badge">${Math.min(cur, c.target)}/${c.target}</span></div>
+                <div class="muted">Награда: ${rew}</div>
+                <button class="sm ${done && !claimed ? "primary" : ""}" data-c="${c.id}" ${!done || claimed ? "disabled" : ""}>${claimed ? "Получено" : done ? "Забрать" : "В процессе"}</button>
+              </div>`;
+            }).join("")}</div>
+          </div>`;
+      } else if (S.tab === "craft") {
+        root.innerHTML = `
+          <div class="card">
+            <div class="title">База</div>
+            <div class="grid3">
+              <div class="box"><b>Верстак Ур.${S.base.bench}</b><button class="sm" data-upg="bench">Ап (${S.base.bench * 350} CR)</button></div>
+              <div class="box"><b>Зарядка Ур.${S.base.charger}</b><button class="sm" data-upg="charger">Ап (${S.base.charger * 300} CR)</button></div>
+              <div class="box"><b>Радар Ур.${S.base.radar}</b><button class="sm" data-upg="radar">Ап (${S.base.radar * 320} CR)</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="title">Склад и модули</div>
+            <div class="grid2">${Object.keys(PARTS).map(k => {
+              const p = PARTS[k], c = S.inv[k] || 0, on = S.eq[S.active] === k;
+              return `<div class="box">
+                <div class="row">${partSvg(k, 34)}<span class="badge ${p.tier === 3 ? "t3" : ""}">Ур.${p.tier}${p.tier >= 3 ? " · P2P" : ""}</span></div>
+                <b>${p.name} (×${c})</b>
+                <button class="sm ${on ? "primary" : ""}" data-eq="${k}" ${!c && !on ? "disabled" : ""}>${on ? "Снять" : "Надеть"}</button>
+              </div>`;
+            }).join("")}</div>
+          </div>
+          <div class="card">
+            <div class="title">Крафт до Ур. 3</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">${RECIPES.map(r => {
+              const can = S.cr >= r.cr && Object.entries(r.need).every(([k, v]) => (S.inv[k] || 0) >= v);
+              return `<div class="box">
+                <div class="row"><b>${PARTS[r.out].name} (Ур.${PARTS[r.out].tier})</b><span class="badge">${r.cr} CR</span></div>
+                <div class="muted">${Object.entries(r.need).map(([k, v]) => `${PARTS[k].name} ×${v}`).join(" + ")}</div>
+                <button class="sm primary" data-cr="${r.id}" ${can ? "" : "disabled"}>Скрафтить</button>
+              </div>`;
+            }).join("")}</div>
+          </div>`;
+      } else if (S.tab === "shop") {
+        root.innerHTML = `
+          <div class="card">
+            <div class="title">Магазин</div>
+            <div class="box" style="margin-bottom:10px;border-color:var(--orange);">
+              <b>Бокс за рекламу (1/день)</b>
+              <div class="muted">+70 CR и деталь Ур. 1</div>
+              <button class="sm gold" id="adBtn" ${S.adUsed ? "disabled" : ""}>${S.adUsed ? "Получено сегодня" : "Смотреть рекламу"}</button>
+            </div>
+            <div class="grid2">${SHOP.map(i => `<div class="box">
+              <b>${i.t}</b><div class="muted">${i.d}</div>
+              <button class="sm ${i.st ? "gold" : "primary"}" data-shop="${i.id}">${i.st ? i.st + " ⭐" : i.cr + " CR"}</button>
+            </div>`).join("")}</div>
+          </div>`;
+      } else if (S.tab === "market") {
+        if (!S.marketOpen) {
+          root.innerHTML = `
+            <div class="card">
+              <div class="title">P2P-рынок (100 ⭐)</div>
+              <div class="muted" style="margin-bottom:10px;">Доступ открывается за <b>100 ⭐</b>. Торговля доступна только для предметов <b>Ур. 3+</b>. Комиссия 5%.</div>
+              <button class="gold" id="openMkt">Открыть за 100 ⭐</button>
+            </div>`;
+        } else {
+          const t3 = Object.keys(PARTS).filter(k => PARTS[k].tier >= 3);
+          root.innerHTML = `
+            <div class="card">
+              <div class="title"><span>Лот-маркет (Ур. 3+)</span><span class="badge t3">Комиссия 5%</span></div>
+              <div style="display:flex;flex-direction:column;gap:8px;">${S.lots.map(l => `<div class="box">
+                <div class="row"><b>${PARTS[l.part].name}</b><span class="badge t3">${l.price} ⭐</span></div>
+                <div class="muted">Продавец: ${l.seller}</div>
+                <button class="sm primary" data-buy-lot="${l.id}">Купить</button>
+              </div>`).join("")}</div>
+            </div>
+            <div class="card">
+              <div class="title">Выставить свой Ур. 3+</div>
+              <div class="grid3">${t3.map(k => `<div class="box">
+                <b>${PARTS[k].name}</b><div class="muted">Есть: ${S.inv[k] || 0}</div>
+                <button class="sm gold" data-sell="${k}" ${(S.inv[k] || 0) <= 0 ? "disabled" : ""}>${PARTS[k].sell} ⭐</button>
+              </div>`).join("")}</div>
+            </div>`;
+        }
+      } else {
+        const uSt = S.refs.filter(r => !r.ok).reduce((a, b) => a + b.st, 0);
+        const uCr = S.refs.filter(r => !r.ok).reduce((a, b) => a + b.cr, 0);
+        root.innerHTML = `
+          <div class="card">
+            <div class="title">Ежедневный бонус (7 дней)</div>
+            <div class="grid2" style="margin-bottom:8px;">${DAILY.map(d => `<div class="box" style="opacity:${S.daily >= d.d ? 0.55 : 1}">
+              <b>День ${d.d}</b><div class="muted">${d.t}</div>
+            </div>`).join("")}</div>
+            <button class="primary" id="dailyBtn" ${S.daily >= 7 ? "disabled" : ""}>Забрать день ${Math.min(7, S.daily + 1)}</button>
+          </div>
+          <div class="card">
+            <div class="title"><span>Колесо (12 слотов)</span><span class="badge">Спинов: ${S.spins}</span></div>
+            <div class="wheel-wrap"><div class="pointer"></div><canvas id="wheel" width="270" height="270"></canvas></div>
+            <button class="gold" style="width:100%;" id="spinBtn" ${S.spins <= 0 || S.spinning ? "disabled" : ""}>${S.spinning ? "Крутится..." : "Крутить"}</button>
+          </div>
+          <div class="card">
+            <div class="title"><span>Рефералы</span><span class="badge t3">+${uCr} CR · +${uSt} ⭐</span></div>
+            ${S.refs.length
+              ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">${S.refs.map(r => `<div class="box"><div class="row"><b>${r.name} (Ур.${r.lvl})</b><span>${r.ok ? "Собрано" : `${r.cr} CR · ${r.st} ⭐`}</span></div></div>`).join("")}</div>`
+              : `<div class="muted" style="margin-bottom:8px;">Приглашённые игроки появятся здесь после подключения реферальной ссылки.</div>`}
+            <button class="primary" id="refClaim" ${!uSt && !uCr ? "disabled" : ""}>Собрать</button>
+          </div>`;
+        drawWheel();
+      }
+      bind();
+    }
+
+    function drawWheel() {
+      const c = document.getElementById("wheel");
+      if (!c) return;
+      const ctx = c.getContext("2d"), r = c.width / 2, n = WHEEL.length, arc = Math.PI * 2 / n;
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.save(); ctx.translate(r, r); ctx.rotate(S.angle * Math.PI / 180);
+      for (let i = 0; i < n; i++) {
+        const s = WHEEL[i], a0 = i * arc;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r - 6, a0, a0 + arc); ctx.closePath();
+        ctx.fillStyle = s.col; ctx.fill(); ctx.strokeStyle = "#060a12"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.rotate(a0 + arc / 2); ctx.textAlign = "right"; ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif";
+        ctx.fillText(s.l, r - 15, 4); ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fillStyle = "#0d1626"; ctx.fill(); ctx.strokeStyle = "#ff9f43"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.restore();
+    }
+
+    function bind() {
+      const repBtn = document.getElementById("repBtn");
+      if (repBtn) repBtn.onclick = () => {
+        const id = S.active, hp = S.dur[id] ?? 100;
+        const cost = Math.max(40, Math.ceil((100 - hp) * 3));
+        if (S.cr < cost) return toast("Недостаточно CR");
+        S.cr -= cost; S.dur[id] = 100;
+        save(); hud(); render(); toast("Модуль отремонтирован");
+      };
+      document.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => { S.active = b.dataset.sel; save(); render(); });
+      document.querySelectorAll("[data-bcr]").forEach(b => b.onclick = () => {
+        const d = DRONES.find(x => x.id === b.dataset.bcr);
+        if (S.cr < d.cr) return toast("Недостаточно CR");
+        S.cr -= d.cr; S.owned.push(d.id); S.active = d.id; S.dur[d.id] = 100;
+        save(); hud(); render(); toast("Дрон куплен");
+      });
+      document.querySelectorAll("[data-bst]").forEach(b => b.onclick = () => {
+        const d = DRONES.find(x => x.id === b.dataset.bst);
+        if (S.stars < d.stars) return toast("Недостаточно ⭐");
+        S.stars -= d.stars; S.owned.push(d.id); S.active = d.id; S.dur[d.id] = 100;
+        save(); hud(); render(); toast("Дрон куплен");
+      });
+      document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+        const m = MISSIONS.find(x => x.id === b.dataset.m);
+        if (S.energy < m.en) return toast("Недостаточно энергии");
+        S.energy -= m.en;
+        S.mission = { id: m.id, ends: Date.now() + m.sec * 1000 };
+        save(); hud(); render(); toast("Вылет начат");
+      });
+      document.querySelectorAll("[data-pvp]").forEach(b => b.onclick = () => {
+        const [n, st] = b.dataset.pvp.split(":").map(Number);
+        if (S.stars < st) return toast(`Нужно ${st} ⭐`);
+        S.stars -= st;
+        const pot = Math.floor(n * st * (1 - pvpRake(n)));
+        S.prog.c_p += 1;
+        const eq = S.eq[S.active];
+        if (eq) S.dur[S.active] = Math.max(0, (S.dur[S.active] ?? 100) - (12 + Math.floor(Math.random() * 9)));
+        if (Math.random() < Math.min(0.65, 0.22 + power(S.active) / 150)) {
+          S.stars += pot; S.logs.unshift(`PvP ${n}: победа +${pot} ⭐`); toast(`Победа! +${pot} ⭐`);
+        } else {
+          S.logs.unshift(`PvP ${n}: поражение -${st} ⭐`); toast("Поражение в бою");
+        }
+        save(); hud(); render();
+      });
+      document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+        const c = CONTRACTS.find(x => x.id === b.dataset.c);
+        if (S.claimed[c.id] || (S.prog[c.id] || 0) < c.target) return;
+        S.claimed[c.id] = true; S.cr += c.cr;
+        if (c.part) S.inv[c.part] = (S.inv[c.part] || 0) + 1;
+        if (c.spin) S.spins += c.spin;
+        save(); hud(); render(); toast("Контракт выполнен");
+      });
+      document.querySelectorAll("[data-upg]").forEach(b => b.onclick = () => {
+        const k = b.dataset.upg, cost = S.base[k] * 320;
+        if (S.cr < cost) return toast("Недостаточно CR");
+        S.cr -= cost; S.base[k] += 1; save(); hud(); render(); toast("Модуль базы улучшен");
+      });
+      document.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => {
+        const k = b.dataset.eq, d = S.active;
+        if (S.eq[d] === k) { S.eq[d] = null; S.inv[k] = (S.inv[k] || 0) + 1; }
+        else {
+          if (!S.inv[k]) return;
+          if (S.eq[d]) S.inv[S.eq[d]] = (S.inv[S.eq[d]] || 0) + 1;
+          S.inv[k] -= 1; S.eq[d] = k; S.dur[d] = 100;
+        }
+        save(); render();
+      });
+      document.querySelectorAll("[data-cr]").forEach(b => b.onclick = () => {
+        const r = RECIPES.find(x => x.id === b.dataset.cr);
+        if (S.cr < r.cr || !Object.entries(r.need).every(([k, v]) => (S.inv[k] || 0) >= v)) return;
+        S.cr -= r.cr;
+        Object.entries(r.need).forEach(([k, v]) => { S.inv[k] -= v; });
+        S.inv[r.out] = (S.inv[r.out] || 0) + 1;
+        if (PARTS[r.out].tier >= 2) S.prog.c_k += 1;
+        addXp(40); save(); hud(); render(); toast("Модуль собран");
+      });
+      const adBtn = document.getElementById("adBtn");
+      if (adBtn) adBtn.onclick = () => {
+        S.adUsed = true; S.cr += 70; S.inv.scrap = (S.inv.scrap || 0) + 1;
+        save(); hud(); render(); toast("+70 CR и Обломок платы");
+      };
+      document.querySelectorAll("[data-shop]").forEach(b => b.onclick = () => {
+        const i = SHOP.find(x => x.id === b.dataset.shop);
+        if (i.st && S.stars < i.st) return toast("Недостаточно ⭐");
+        if (i.cr && S.cr < i.cr) return toast("Недостаточно CR");
+        if (i.st) S.stars -= i.st;
+        if (i.cr) S.cr -= i.cr;
+        if (i.id === "en") S.energy = Math.min(S.maxEnergy, S.energy + 40);
+        else if (i.id === "sp") S.spins += 1;
+        else if (i.id === "b1") { S.inv.scrap += 1; S.inv.wire += 1; S.cr += 180; }
+        else if (i.id === "b2") { S.inv.cell += 1; if (Math.random() < 0.25) S.inv.core3 += 1; }
+        else if (i.id === "c3") S.inv.core3 += 1;
+        else if (i.id === "e3") S.inv.eye3 += 1;
+        else if (i.id === "cr1") S.inv.scrap += 1;
+        else if (i.id === "cr2") S.inv.cell += 1;
+        save(); hud(); render(); toast("Покупка оформлена");
+      });
+      const openMkt = document.getElementById("openMkt");
+      if (openMkt) openMkt.onclick = () => {
+        if (S.stars < 100) return toast("Нужно 100 ⭐");
+        S.stars -= 100; S.marketOpen = true;
+        save(); hud(); render(); toast("Доступ к рынку открыт");
+      };
+      document.querySelectorAll("[data-buy-lot]").forEach(b => b.onclick = () => {
+        const idx = S.lots.findIndex(x => x.id === b.dataset.buyLot);
+        const l = S.lots[idx];
+        if (!l || S.stars < l.price) return toast("Недостаточно ⭐");
+        S.stars -= l.price;
+        S.inv[l.part] = (S.inv[l.part] || 0) + 1;
+        S.lots.splice(idx, 1);
+        save(); hud(); render(); toast("Лот выкуплен");
+      });
+      document.querySelectorAll("[data-sell]").forEach(b => b.onclick = () => {
+        const k = b.dataset.sell;
+        if ((S.inv[k] || 0) <= 0 || PARTS[k].tier < 3) return;
+        const pr = PARTS[k].sell, fee = Math.max(1, Math.floor(pr * 0.05));
+        S.inv[k] -= 1; S.stars += pr - fee;
+        S.lots.unshift({ id: "u" + Date.now(), seller: "Командир", part: k, price: pr });
+        save(); hud(); render(); toast(`Выставлено и продано: +${pr - fee} ⭐`);
+      });
+      const dailyBtn = document.getElementById("dailyBtn");
+      if (dailyBtn) dailyBtn.onclick = () => {
+        const d = DAILY[S.daily]; if (!d) return;
+        S.daily += 1; S.cr += d.cr; S.stars += d.st;
+        if (d.p) S.inv[d.p] = (S.inv[d.p] || 0) + 1;
+        save(); hud(); render(); toast(`Награда получена: ${d.t}`);
+      };
+      const spinBtn = document.getElementById("spinBtn");
+      if (spinBtn) spinBtn.onclick = () => {
+        if (S.spins <= 0 || S.spinning) return;
+        S.spins -= 1; S.spinning = true;
+        const tot = WHEEL.reduce((a, b) => a + b.w, 0);
+        let r = Math.random() * tot, idx = 0;
+        for (let i = 0; i < WHEEL.length; i++) { r -= WHEEL[i].w; if (r <= 0) { idx = i; break; } }
+        const s = WHEEL[idx];
+        const target = 360 * 4 + (360 - ((idx + 0.5) * (360 / WHEEL.length)) % 360);
+        const stA = S.angle, t0 = performance.now();
+        const step = (now) => {
+          const t = Math.min(1, (now - t0) / 1700);
+          const e = 1 - Math.pow(1 - t, 3);
+          S.angle = (stA + target * e) % 360;
+          drawWheel();
+          if (t < 1) requestAnimationFrame(step);
+          else {
+            S.spinning = false;
+            if (s.miss) toast("Пустой сектор");
+            else { S.cr += s.cr; S.stars += s.st; if (s.p) S.inv[s.p] = (S.inv[s.p] || 0) + 1; toast(`Выпало: ${s.l}`); }
+            save(); hud(); render();
+          }
+        };
+        requestAnimationFrame(step);
+      };
+      const refClaim = document.getElementById("refClaim");
+      if (refClaim) refClaim.onclick = () => {
+        let cr = 0, st = 0;
+        S.refs.forEach(r => { if (!r.ok) { cr += r.cr; st += r.st; r.ok = true; } });
+        S.cr += cr; S.stars += st;
+        save(); hud(); render(); toast(`Собрано: +${cr} CR, +${st} ⭐`);
+      };
+    }
+
+    document.querySelectorAll(".nav button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; save(); render(); });
+    document.getElementById("btnWd").onclick = () => {
+      const mb = document.getElementById("modalBg");
+      const ok = S.level >= 5 && S.stars >= 100;
+      mb.innerHTML = `<div class="modal">
+        <div class="title"><span>Вывод звёзд</span><button class="sm" id="mX">✕</button></div>
+        <div class="muted" style="margin-bottom:8px;">Минимум 100 ⭐ · Требуется Ур. 5 · Комиссия 10%.</div>
+        <div class="muted" style="margin-bottom:12px;">Уровень: ${S.level >= 5 ? "OK" : "нужен 5"} · Баланс: ${S.stars >= 100 ? "OK" : "недостаточно ⭐"}</div>
+        <button class="gold" style="width:100%;" id="mOk" ${ok ? "" : "disabled"}>Запросить вывод 100 ⭐ (90 ⭐)</button>
+      </div>`;
+      mb.classList.remove("hidden");
+      document.getElementById("mX").onclick = () => mb.classList.add("hidden");
+      const mOk = document.getElementById("mOk");
+      if (mOk) mOk.onclick = () => {
+        S.stars -= 100;
+        S.withdrawals.unshift({ id: "w" + Date.now(), amount: 90, ts: Date.now() });
+        save(); hud(); mb.classList.add("hidden"); toast("Заявка на вывод отправлена");
+      };
+    };
+
+    setInterval(() => { tick(); hud(); }, 1000);
+    tick(); hud(); render();
+  })();
+  </script>
+</body>
+</html>
